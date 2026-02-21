@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Controle de Peso</title>
+
+<style>
+
+body{
+
+font-family:Arial;
+background:#f0f2f5;
+display:flex;
+flex-direction:column;
+align-items:center;
+margin:0;
+padding-top:40px;
+
+}
+
+.painel{
+
+display:flex;
+gap:20px;
+
+}
+
+.container,.metaBox,.historicoBox{
+
+background:white;
+padding:25px;
+border-radius:15px;
+box-shadow:0 0 10px rgba(0,0,0,0.15);
+
+}
+
+.container{
+
+width:320px;
+text-align:center;
+position:relative;
+
+}
+
+.metaBox{
+
+width:320px;
+
+}
+
+.historicoBox{
+
+width:660px;
+margin-top:20px;
+max-height:200px;
+overflow:auto;
+
+}
+
+.peso{
+
+font-size:55px;
+margin:20px;
+
+}
+
+button{
+
+padding:10px;
+margin:5px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+
+}
+
+.salvar{
+
+background:#16a34a;
+color:white;
+
+}
+
+.reset{
+
+position:fixed;
+bottom:10px;
+right:10px;
+background:red;
+color:white;
+
+}
+
+.barra{
+
+width:100%;
+background:#ddd;
+height:20px;
+border-radius:10px;
+margin-top:5px;
+
+}
+
+.progresso{
+
+height:100%;
+background:#16a34a;
+border-radius:10px;
+
+}
+
+.gear{
+
+position:absolute;
+right:15px;
+top:15px;
+font-size:22px;
+cursor:pointer;
+
+}
+
+/* MODAL */
+
+.modal{
+
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.4);
+justify-content:center;
+align-items:center;
+
+}
+
+.modalContent{
+
+background:white;
+padding:30px;
+border-radius:15px;
+width:300px;
+text-align:center;
+
+}
+
+input{
+
+padding:8px;
+margin:8px;
+width:80%;
+
+}
+
+</style>
+
+</head>
+<body>
+
+
+<div class="painel">
+
+
+<!-- PESO -->
+
+
+<div class="container">
+
+
+<div class="gear" onclick="abrirModal()">
+⚙️
+</div>
+
+
+<h2>Meu Peso</h2>
+
+
+<div id="peso" class="peso"></div>
+
+
+<button onclick="mudar(-0.5)">-0.5</button>
+
+<button onclick="mudar(-0.1)">-</button>
+
+<button onclick="mudar(0.1)">+</button>
+
+<button onclick="mudar(0.5)">+0.5</button>
+
+
+<br>
+
+
+<button onclick="salvar()" class="salvar">
+
+Salvar
+
+</button>
+
+
+</div>
+
+
+
+<!-- METAS -->
+
+
+<div class="metaBox">
+
+
+<h3>Meta semanal</h3>
+
+
+Meta: <span id="metaSemana"></span>
+
+(<span id="porSemana"></span>%)
+
+
+<div class="barra">
+
+<div id="barraSemana" class="progresso"></div>
+
+</div>
+
+
+
+<h3>Meta mensal</h3>
+
+
+Meta: <span id="metaMes"></span>
+
+(<span id="porMes"></span>%)
+
+
+<div class="barra">
+
+<div id="barraMes" class="progresso"></div>
+
+</div>
+
+
+</div>
+
+
+</div>
+
+
+
+<!-- HISTÓRICO -->
+
+
+<div class="historicoBox">
+
+
+<h3>Histórico</h3>
+
+
+<div id="historico"></div>
+
+
+</div>
+
+
+
+<button onclick="resetar()" class="reset">
+
+Reset
+
+</button>
+
+
+
+<!-- MODAL -->
+
+
+<div id="modal" class="modal">
+
+
+<div class="modalContent">
+
+
+<h3>Configurar Metas</h3>
+
+
+Meta semanal:
+
+
+<input id="inputSemana">
+
+
+<br>
+
+
+Meta mensal:
+
+
+<input id="inputMes">
+
+
+<br><br>
+
+
+<button onclick="salvarMetas()" class="salvar">
+
+Salvar
+
+</button>
+
+
+<button onclick="fecharModal()">
+
+Cancelar
+
+</button>
+
+
+</div>
+
+
+</div>
+
+
+
+<script>
+
+
+let peso=parseFloat(localStorage.getItem("pesoAtual"))||101.8;
+
+let inicial=parseFloat(localStorage.getItem("pesoInicial"))||peso;
+
+let metaSemana=parseFloat(localStorage.getItem("metaSemana"))||100;
+
+let metaMes=parseFloat(localStorage.getItem("metaMes"))||95;
+
+// SALVA O PESO INICIAL UMA ÚNICA VEZ
+if(!localStorage.getItem("pesoInicial")){
+
+localStorage.setItem("pesoInicial", peso);
+
+inicial = peso;
+
+}
+
+function atualizar(){
+
+document.getElementById("peso").innerText=peso.toFixed(1)+" kg";
+
+}
+
+
+
+function mudar(valor){
+
+peso+=valor;
+
+atualizar();
+
+}
+
+
+
+function salvar(){
+
+
+localStorage.setItem("pesoAtual",peso);
+
+
+let hist=JSON.parse(localStorage.getItem("hist"))||[];
+
+
+hist.push({
+
+data:new Date().toLocaleDateString(),
+
+peso:peso.toFixed(1)
+
+});
+
+
+localStorage.setItem("hist",JSON.stringify(hist));
+
+
+mostrarHistorico();
+
+
+calcular();
+
+
+}
+
+
+
+function mostrarHistorico(){
+
+
+let hist=JSON.parse(localStorage.getItem("hist"))||[];
+
+
+let html="";
+
+
+hist.slice().reverse().forEach(item=>{
+
+
+html+=item.data+" - "+item.peso+" kg<br>";
+
+
+});
+
+
+document.getElementById("historico").innerHTML=html;
+
+
+}
+
+
+
+function calcular(){
+
+
+let progSemana=((inicial-peso)/(inicial-metaSemana))*100;
+
+
+let progMes=((inicial-peso)/(inicial-metaMes))*100;
+
+
+progSemana=Math.max(0,Math.min(100,progSemana));
+
+
+progMes=Math.max(0,Math.min(100,progMes));
+
+
+
+document.getElementById("metaSemana").innerText=metaSemana+" kg";
+
+
+document.getElementById("metaMes").innerText=metaMes+" kg";
+
+
+
+document.getElementById("porSemana").innerText=progSemana.toFixed(0);
+
+
+document.getElementById("porMes").innerText=progMes.toFixed(0);
+
+
+
+document.getElementById("barraSemana").style.width=progSemana+"%";
+
+
+document.getElementById("barraMes").style.width=progMes+"%";
+
+
+}
+
+
+
+function abrirModal(){
+
+
+document.getElementById("modal").style.display="flex";
+
+
+document.getElementById("inputSemana").value=metaSemana;
+
+
+document.getElementById("inputMes").value=metaMes;
+
+
+}
+
+
+
+function fecharModal(){
+
+
+document.getElementById("modal").style.display="none";
+
+
+}
+
+
+
+function salvarMetas(){
+
+
+metaSemana=document.getElementById("inputSemana").value;
+
+
+metaMes=document.getElementById("inputMes").value;
+
+
+localStorage.setItem("metaSemana",metaSemana);
+
+
+localStorage.setItem("metaMes",metaMes);
+
+
+calcular();
+
+
+fecharModal();
+
+
+}
+
+
+
+function resetar(){
+
+
+if(confirm("Resetar tudo?")){
+
+
+localStorage.clear();
+
+
+location.reload();
+
+
+}
+
+
+}
+
+
+
+atualizar();
+
+
+mostrarHistorico();
+
+
+calcular();
+
+
+</script>
+
+
+</body>
+</html>
